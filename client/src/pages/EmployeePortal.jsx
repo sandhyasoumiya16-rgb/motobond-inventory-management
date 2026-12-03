@@ -9,6 +9,9 @@ export default function EmployeePortal() {
   const [transactions, setTransactions] = useState([]);
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('ALL');
+  const [selectedCutProductId, setSelectedCutProductId] = useState('');
+  const [historySearch, setHistorySearch] = useState('');
+  const [transactionType, setTransactionType] = useState('ALL');
   const [expandedProductId, setExpandedProductId] = useState(null);
   const [productRolls, setProductRolls] = useState({});
   const [cutModalData, setCutModalData] = useState(null);
@@ -20,25 +23,28 @@ export default function EmployeePortal() {
     vendorId: '',
     rollCount: 1,
     lengthPerRollM: 100,
+    unitCostPerM: '',
     notes: '',
   });
   const [receiptMsg, setReceiptMsg] = useState({ type: '', text: '' });
 
   const loadProducts = useCallback(async () => {
-    const params = new URLSearchParams({ search, category });
-    const res = await fetch(`/api/inventory/products?${params.toString()}`);
+    const res = await fetch('/api/inventory/products');
     const data = await res.json();
     if (data.success) {
       setProducts(data.data);
-      if (data.data.length > 0 && !receiptForm.productId) {
-        setReceiptForm((prev) => ({
+      setReceiptForm((prev) => {
+        if (prev.productId || data.data.length === 0) return prev;
+        const firstProduct = data.data[0];
+        return {
           ...prev,
-          productId: data.data[0]._id,
-          lengthPerRollM: data.data[0].standardRollLengthM,
-        }));
-      }
+          productId: firstProduct._id,
+          lengthPerRollM: firstProduct.standardRollLengthM,
+          unitCostPerM: firstProduct.purchasePricePerM,
+        };
+      });
     }
-  }, [search, category]);
+  }, []);
 
   const loadVendors = useCallback(async () => {
     const res = await fetch('/api/admin/vendors');
@@ -52,7 +58,7 @@ export default function EmployeePortal() {
   }, []);
 
   const loadTransactions = useCallback(async () => {
-    const res = await fetch('/api/inventory/transactions?limit=100');
+    const res = await fetch('/api/inventory/transactions?limit=500');
     const data = await res.json();
     if (data.success) setTransactions(data.data);
   }, []);
@@ -65,6 +71,34 @@ export default function EmployeePortal() {
     loadVendors();
     loadTransactions();
   }, [loadVendors, loadTransactions]);
+
+  const visibleProducts = products.filter((product) => {
+    const query = search.trim().toLowerCase();
+    const matchesSearch =
+      !query ||
+      product.name.toLowerCase().includes(query) ||
+      product.sku.toLowerCase().includes(query) ||
+      product.manufacturer.toLowerCase().includes(query);
+    return matchesSearch && (category === 'ALL' || product.category === category);
+  });
+
+  const visibleTransactions = transactions.filter((transaction) => {
+    const matchesType = transactionType === 'ALL' || transaction.type === transactionType;
+    const query = historySearch.trim().toLowerCase();
+    const searchableText = [
+      transaction.product?.name,
+      transaction.product?.sku,
+      transaction.roll?.rollCode,
+      transaction.vendor?.name,
+      transaction.notes,
+    ]
+      .filter(Boolean)
+      .join(' ')
+      .toLowerCase();
+    return matchesType && (!query || searchableText.includes(query));
+  });
+
+  const selectedCutProduct = products.find((product) => product._id === selectedCutProductId);
 
   async function fetchRollsForProduct(productId) {
     const res = await fetch(`/api/inventory/products/${productId}/rolls`);
@@ -128,15 +162,19 @@ export default function EmployeePortal() {
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-6">
+      <div className="border-b border-slate-200 pb-6">
         <div>
-          <h1 className="text-2xl font-bold text-slate-950">Employee Floor Portal</h1>
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700">
+            <Package className="h-3.5 w-3.5" />
+            Direct Access · No Login Required
+          </span>
+          <h1 className="mt-3 text-2xl font-bold text-slate-950">Employee Operations Portal</h1>
           <p className="text-sm text-slate-600">
-            Motobond Industries — Roll-level inventory, stock receipts, and precision tape cutting
+            Check individual roll lengths, receive bulk vendor shipments, and record precision tape cuts.
           </p>
         </div>
-
-        <div className="flex flex-wrap gap-2">
+      </div>
+      <div className="mt-6 flex flex-wrap gap-2">
           <button
             onClick={() => setTab('INVENTORY')}
             className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-sm font-semibold ${
@@ -146,7 +184,7 @@ export default function EmployeePortal() {
             }`}
           >
             <Package className="h-4 w-4" />
-            Inventory & Cutting
+            Inventory View
           </button>
           <button
             onClick={() => setTab('ADD_STOCK')}
@@ -158,6 +196,17 @@ export default function EmployeePortal() {
           >
             <PlusCircle className="h-4 w-4" />
             Add New Stock
+          </button>
+          <button
+            onClick={() => setTab('CUT')}
+            className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-sm font-semibold ${
+              tab === 'CUT'
+                ? 'bg-blue-600 text-white'
+                : 'bg-white text-slate-700 border border-slate-200'
+            }`}
+          >
+            <Scissors className="h-4 w-4" />
+            Tape Cutting
           </button>
           <button
             onClick={() => {
@@ -173,7 +222,6 @@ export default function EmployeePortal() {
             <History className="h-4 w-4" />
             Stock History
           </button>
-        </div>
       </div>
 
       {banner && (
@@ -226,7 +274,16 @@ export default function EmployeePortal() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {products.map((prod) => (
+                  {visibleProducts.length === 0 && (
+                    <tr>
+                      <td colSpan={5} className="px-4 py-8 text-center text-slate-500">
+                        {products.length === 0
+                          ? 'No inventory products are available yet. An admin must create a product and record stock before rolls can appear here.'
+                          : 'No products match your search or category.'}
+                      </td>
+                    </tr>
+                  )}
+                  {visibleProducts.map((prod) => (
                     <React.Fragment key={prod._id}>
                       <tr className="hover:bg-slate-50/80">
                         <td className="px-4 py-3.5">
@@ -260,14 +317,6 @@ export default function EmployeePortal() {
                             className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100"
                           >
                             {expandedProductId === prod._id ? 'Hide Rolls' : 'View Rolls'}
-                          </button>
-                          <button
-                            onClick={() => openCutModal(prod)}
-                            disabled={prod.availableRolls === 0}
-                            className="inline-flex items-center gap-1 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-40"
-                          >
-                            <Scissors className="h-3.5 w-3.5" />
-                            Cut Tape
                           </button>
                         </td>
                       </tr>
@@ -319,10 +368,77 @@ export default function EmployeePortal() {
         </div>
       )}
 
+      {tab === 'CUT' && (
+        <div className="mt-6 max-w-2xl space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+          <div>
+            <h2 className="text-lg font-bold text-slate-900">Tape Cutting</h2>
+            <p className="mt-1 text-sm text-slate-600">
+              Select a product, choose an available roll, and preview its remaining length before recording the cut.
+            </p>
+          </div>
+          {products.length === 0 ? (
+            <p className="rounded-xl bg-slate-50 px-4 py-3 text-sm text-slate-600">
+              No products are available for cutting yet.
+            </p>
+          ) : (
+            <>
+              <div>
+                <label className="mb-1 block text-sm font-medium text-slate-700">
+                  Tape Product
+                </label>
+                <select
+                  value={selectedCutProductId}
+                  onChange={(e) => setSelectedCutProductId(e.target.value)}
+                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
+                >
+                  <option value="">Select a product</option>
+                  {products
+                    .filter((product) => product.availableRolls > 0)
+                    .map((product) => (
+                      <option key={product._id} value={product._id}>
+                        {product.sku} — {product.name} ({product.availableRolls} rolls,{' '}
+                        {product.totalLengthM.toFixed(2)}m)
+                      </option>
+                    ))}
+                </select>
+              </div>
+              {products.every((product) => product.availableRolls === 0) ? (
+                <p className="rounded-xl bg-slate-50 px-4 py-3 text-sm text-slate-600">
+                  No available rolls are currently in stock.
+                </p>
+              ) : null}
+              {selectedCutProduct && (
+                <div className="rounded-xl bg-slate-50 px-4 py-3 text-sm text-slate-700">
+                  Available: <strong>{selectedCutProduct.availableRolls} rolls</strong> ·{' '}
+                  <strong>{selectedCutProduct.totalLengthM.toFixed(2)}m</strong>
+                </div>
+              )}
+              <button
+                type="button"
+                disabled={!selectedCutProduct}
+                onClick={() => openCutModal(selectedCutProduct)}
+                className="rounded-xl bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                Choose Roll &amp; Enter Cut Length
+              </button>
+            </>
+          )}
+        </div>
+      )}
+
       {tab === 'ADD_STOCK' && (
+        <>
+        {(products.length === 0 || vendors.length === 0) && (
+          <p
+            role="status"
+            className="mt-6 max-w-2xl rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900"
+          >
+            Add at least one product and vendor in the Admin Portal before recording stock.
+          </p>
+        )}
         <form
           onSubmit={handleAddStock}
-          className="mt-6 max-w-2xl space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm"
+          className={`${products.length === 0 || vendors.length === 0 ? 'mt-4' : 'mt-6'} max-w-2xl space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm`}
         >
           <h2 className="text-lg font-bold text-slate-900">Record Incoming Roll Stock</h2>
           <div>
@@ -335,6 +451,7 @@ export default function EmployeePortal() {
                   ...receiptForm,
                   productId: e.target.value,
                   lengthPerRollM: selected ? selected.standardRollLengthM : 100,
+                  unitCostPerM: selected ? selected.purchasePricePerM : '',
                 });
               }}
               className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
@@ -397,6 +514,23 @@ export default function EmployeePortal() {
 
           <div>
             <label className="mb-1 block text-sm font-medium text-slate-700">
+              Purchase Cost per Metre (₹ / m)
+            </label>
+            <input
+              type="number"
+              min="0"
+              step="0.01"
+              required
+              value={receiptForm.unitCostPerM}
+              onChange={(e) =>
+                setReceiptForm({ ...receiptForm, unitCostPerM: e.target.value })
+              }
+              className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
+            />
+          </div>
+
+          <div>
+            <label className="mb-1 block text-sm font-medium text-slate-700">
               PO / Invoice Reference
             </label>
             <input
@@ -422,59 +556,123 @@ export default function EmployeePortal() {
 
           <button
             type="submit"
-            className="rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-blue-500"
+            disabled={products.length === 0 || vendors.length === 0}
+            className="rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-50"
           >
             Add Rolls to Inventory
           </button>
         </form>
+        </>
       )}
 
       {tab === 'HISTORY' && (
-        <div className="mt-6 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="border-b border-slate-200 bg-slate-50 text-xs font-semibold uppercase text-slate-600">
-                <tr>
-                  <th className="px-4 py-3">Date & Time</th>
-                  <th className="px-4 py-3">Type</th>
-                  <th className="px-4 py-3">Product / Roll</th>
-                  <th className="px-4 py-3">Change (m)</th>
-                  <th className="px-4 py-3">Remaining Roll (m)</th>
-                  <th className="px-4 py-3">Details</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {transactions.map((tx) => (
-                  <tr key={tx._id}>
-                    <td className="px-4 py-3 text-xs text-slate-500">
-                      {new Date(tx.createdAt).toLocaleString()}
-                    </td>
-                    <td className="px-4 py-3">
-                      <span
-                        className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-                          tx.type === 'RECEIPT'
-                            ? 'bg-emerald-100 text-emerald-800'
+        <div className="mt-6 space-y-4">
+          <div className="flex flex-col gap-3 sm:flex-row">
+            <label className="relative flex-1">
+              <span className="sr-only">Search stock history</span>
+              <Search className="pointer-events-none absolute left-3.5 top-3 h-4 w-4 text-slate-400" />
+              <input
+                type="search"
+                value={historySearch}
+                onChange={(e) => setHistorySearch(e.target.value)}
+                placeholder="Search by Roll ID, SKU, product, vendor, or purchase reference..."
+                className="w-full rounded-xl border border-slate-300 bg-white py-2.5 pl-10 pr-4 text-sm focus:border-blue-600 focus:outline-none"
+              />
+            </label>
+            <label>
+              <span className="sr-only">Filter stock history by transaction type</span>
+              <select
+                value={transactionType}
+                onChange={(e) => setTransactionType(e.target.value)}
+                className="w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm sm:w-52"
+              >
+                <option value="ALL">All Stock Activity</option>
+                <option value="RECEIPT">Stock Received</option>
+                <option value="CUT">Stock Consumed</option>
+                <option value="DAMAGE_ADJUSTMENT">Damaged / Adjusted</option>
+              </select>
+            </label>
+          </div>
+          <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[1050px] text-left text-sm">
+                <thead className="border-b border-slate-200 bg-slate-50 text-xs font-semibold uppercase text-slate-600">
+                  <tr>
+                    <th className="px-4 py-3">Date &amp; Time</th>
+                    <th className="px-4 py-3">Type</th>
+                    <th className="px-4 py-3">Product &amp; SKU</th>
+                    <th className="px-4 py-3">Roll ID</th>
+                    <th className="px-4 py-3">Change</th>
+                    <th className="px-4 py-3">Before → After</th>
+                    <th className="px-4 py-3">Details</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {visibleTransactions.length === 0 && (
+                    <tr>
+                      <td colSpan={7} className="px-4 py-8 text-center text-slate-500">
+                        {transactions.length === 0
+                          ? 'No stock transactions have been recorded yet.'
+                          : 'No transactions match your search or filter.'}
+                      </td>
+                    </tr>
+                  )}
+                  {visibleTransactions.map((tx) => (
+                    <tr key={tx._id} className="hover:bg-slate-50/80">
+                      <td className="px-4 py-3 text-xs text-slate-500">
+                        {new Date(tx.createdAt).toLocaleString()}
+                      </td>
+                      <td className="px-4 py-3">
+                        <span
+                          className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                            tx.type === 'RECEIPT'
+                              ? 'bg-emerald-100 text-emerald-800'
+                              : tx.type === 'CUT'
+                              ? 'bg-blue-100 text-blue-800'
+                              : 'bg-rose-100 text-rose-800'
+                          }`}
+                        >
+                          {tx.type === 'RECEIPT'
+                            ? 'Stock Received'
                             : tx.type === 'CUT'
-                            ? 'bg-blue-100 text-blue-800'
-                            : 'bg-rose-100 text-rose-800'
+                            ? 'Stock Consumed'
+                            : 'Damaged / Adjusted'}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3">
+                        <p className="font-medium text-slate-900">
+                          {tx.product?.name || 'Unknown product'}
+                        </p>
+                        <p className="font-mono text-xs text-slate-500">
+                          {tx.product?.sku || 'SKU unavailable'}
+                        </p>
+                      </td>
+                      <td className="px-4 py-3 font-mono text-xs text-slate-700">
+                        {tx.roll?.rollCode || 'Roll unavailable'}
+                      </td>
+                      <td
+                        className={`px-4 py-3 font-semibold ${
+                          tx.lengthDeltaM > 0 ? 'text-emerald-700' : 'text-rose-700'
                         }`}
                       >
-                        {tx.type}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3">
-                      <p className="font-medium text-slate-900">{tx.product?.name}</p>
-                      <p className="font-mono text-xs text-slate-500">{tx.roll?.rollCode}</p>
-                    </td>
-                    <td className="px-4 py-3 font-semibold">
-                      {tx.lengthDeltaM > 0 ? `+${tx.lengthDeltaM}` : tx.lengthDeltaM}m
-                    </td>
-                    <td className="px-4 py-3 text-slate-700">{tx.remainingAfterM.toFixed(2)}m</td>
-                    <td className="px-4 py-3 text-xs text-slate-500">{tx.notes}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+                        {tx.lengthDeltaM > 0 ? '+' : ''}
+                        {Number(tx.lengthDeltaM).toFixed(2)}m
+                      </td>
+                      <td className="px-4 py-3 text-slate-700">
+                        {Number(tx.remainingAfterM - tx.lengthDeltaM).toFixed(2)}m →{' '}
+                        {Number(tx.remainingAfterM).toFixed(2)}m
+                      </td>
+                      <td className="px-4 py-3 text-xs text-slate-500">
+                        <p>{tx.notes || 'No additional notes'}</p>
+                        {tx.vendor?.name && (
+                          <p className="mt-1 text-slate-400">Vendor: {tx.vendor.name}</p>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
         </div>
       )}
