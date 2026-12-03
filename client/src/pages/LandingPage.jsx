@@ -224,9 +224,9 @@ export default function LandingPage() {
                 <MapPin className="h-4 w-4 shrink-0 text-blue-600" />
                 <span>Plot 14, Sipcot Industrial Park, Oragadam, Chennai 602105</span>
               </p>
-              <a href="tel:+914448129400" className="flex items-center gap-3 hover:text-blue-700">
+              <a href="tel:+919730059960" className="flex items-center gap-3 hover:text-blue-700">
                 <Phone className="h-4 w-4 text-blue-600" />
-                +91 44 4812 9400
+                +91 97300 59960
               </a>
               <a
                 href="mailto:sales@motobond-industries.com"
