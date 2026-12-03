@@ -1,38 +1,89 @@
-# Motobond Industries — Automotive Tape Inventory Management System (MERN Stack)
+# Motobond Industries — Automotive Tape Inventory Management System
 
-Full-stack MERN application built for **Motobond Industries** to manage ~200+ automotive adhesive tape SKUs, individual roll tracking in metres, precision roll-cutting workflows, multi-vendor procurement, low-stock alerts, and a B2B automotive landing page.
+Full-stack MERN application for managing automotive adhesive tape products, roll-level stock in metres, receipts, cuts, vendors, low-stock alerts, and procurement history.
 
-## Key Features
-- **Company Landing Page (`/`)**: B2B industrial showcase for Motobond Industries, product categories, Tier-1 & Tier-2 automotive capabilities, contact/enquiry submission, SEO meta tags, Open Graph metadata, `robots.txt`, and `sitemap.xml`.
-- **Employee Portal (`/employee`)**: Direct login-free access to view inventory by product & individual roll remaining lengths, record new stock receipts from vendors, execute atomic roll cuts (preventing over-cutting and retaining remaining roll lengths), and inspect full stock transaction logs.
-- **Admin Portal (`/admin`)**: Direct login-free access to executive KPIs (total products, available rolls, total length in metres, total inventory value), low-stock alerts, full Product Management (add/edit/deactivate), Vendor Management with purchase history, and damaged roll quarantine.
+## Live application
 
-## Tech Stack
-- **Database**: MongoDB + Mongoose
-- **Backend**: Node.js + Express.js
-- **Frontend**: React 18 + Vite + Tailwind CSS + React Router
+- Company landing page: https://client-motobond-inventory.vercel.app/
+- Employee portal: https://client-motobond-inventory.vercel.app/employee
+- Admin portal: https://client-motobond-inventory.vercel.app/admin
 
-## Setup & Execution Instructions
+Both inventory portals are intentionally accessible without login credentials, as specified in the product requirements.
 
-### 1. Prerequisites
-- Node.js v18+
-- MongoDB (local replica set or MongoDB Atlas URI)
+## Features
 
-### 2. Backend Setup
-```bash
-cd server
+- **Company landing page (`/`)**: Company overview, tape categories, automotive industries and capabilities, contact/enquiry form, SEO metadata, Open Graph tags, `robots.txt`, and XML sitemap.
+- **Employee portal (`/employee`)**: Search products and rolls, inspect individual remaining lengths, record stock receipts, cut rolls with remaining-length validation, and review stock history.
+- **Admin portal (`/admin`)**: Inventory KPIs and charts, product add/edit/deactivation, vendor management and purchase history, low-stock alerts, and damaged-roll quarantine.
+- Supports 200+ catalogue products and stores inventory, product, vendor, and transaction records in MongoDB.
+
+## Tech stack
+
+- MongoDB and Mongoose
+- Node.js and Express
+- React 18, Vite, Tailwind CSS, and React Router
+
+## Local setup
+
+### Prerequisites
+
+- Node.js 18 or newer
+- MongoDB local instance or MongoDB Atlas connection string
+
+### Backend
+
+In PowerShell:
+
+```powershell
+Set-Location server
 npm install
-cp .env.example .env
-# Update MONGO_URI in .env if needed
+Copy-Item .env.example .env
+```
+
+Set `MONGO_URI` in `server/.env` to your MongoDB connection string. Then start the API:
+
+```powershell
+npm run dev
+```
+
+The API listens on `http://localhost:5000`.
+
+### Sample data (optional)
+
+In a separate PowerShell window:
+
+```powershell
+Set-Location server
 npm run seed
-npm run dev
 ```
-The API server runs on `http://localhost:5000`.
 
-### 3. Frontend Setup
-```bash
-cd client
+The seed script creates 200 synthetic tape products, sample vendors, rolls, and transactions. **It deletes existing products, rolls, vendors, and stock transactions in the configured database first. Only run it against a disposable development database.**
+
+### Frontend
+
+In a separate PowerShell window:
+
+```powershell
+Set-Location client
 npm install
+Copy-Item .env.example .env.local
 npm run dev
 ```
-The React frontend runs on `http://localhost:5173`.
+
+The Vite development server runs on `http://localhost:5173`. Optional Google integrations can be enabled by setting these values in `client/.env.local`:
+
+- `VITE_GA_MEASUREMENT_ID`: GA4 measurement ID (`G-...`); sends SPA page views when configured.
+- `VITE_GOOGLE_SITE_VERIFICATION`: Search Console HTML-tag verification token.
+
+These are optional public identifiers, not credentials. Add them as Vercel project environment variables and redeploy to enable the integrations in production.
+
+## Build
+
+```powershell
+Set-Location client
+npm run build
+```
+
+## AI tools and prompts
+
+GitHub Copilot was used as a coding assistant. Representative prompt topics included implementing the PRD's inventory receipt/cutting/history workflows, clarifying product-form field labels, adding live inventory charts, and checking the landing page and portals against the PRD. Generated changes were reviewed and validated with project builds.

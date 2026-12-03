@@ -1,3 +1,3 @@
 User-agent: *
 Allow: /
-Sitemap: https://motobond-industries.example/sitemap.xml
+Sitemap: https://client-motobond-inventory.vercel.app/sitemap.xml

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, CheckCircle2, Shield, Cpu, Factory, Phone, Mail, MapPin } from 'lucide-react';
+import { ArrowRight, CheckCircle2, Shield, Cpu, Factory, Phone } from 'lucide-react';
 
 const CATEGORIES = [
   {
@@ -220,17 +220,12 @@ export default function LandingPage() {
               substrate and width specs.
             </p>
             <div className="mt-8 space-y-4 text-sm text-slate-700">
-              <p className="flex items-center gap-3">
-                <MapPin className="h-4 w-4 text-blue-600" />
-                Plot 42, Auto Ancillary Park, Oragadam, Chennai 602105
-              </p>
-              <p className="flex items-center gap-3">
+              <a href="tel:9361374959" className="flex items-center gap-3 hover:text-blue-700">
                 <Phone className="h-4 w-4 text-blue-600" />
-                +91-44-4901-8800
-              </p>
-              <p className="flex items-center gap-3">
-                <Mail className="h-4 w-4 text-blue-600" />
-                sales@motobond-industries.example
+                9361374959
+              </a>
+              <p className="text-sm text-slate-600">
+                For sales enquiries, call us or use the enquiry form.
               </p>
             </div>
           </div>
