@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, CheckCircle2, Shield, Cpu, Factory, Phone } from 'lucide-react';
+import { ArrowRight, CheckCircle2, Shield, Cpu, Factory, Phone, Mail, MapPin } from 'lucide-react';
 
 const CATEGORIES = [
   {
@@ -213,20 +213,28 @@ export default function LandingPage() {
           <div className="lg:col-span-2">
             <p className="text-xs font-bold uppercase tracking-widest text-blue-600">Contact Us</p>
             <h2 className="mt-2 text-3xl font-bold tracking-tight text-slate-950">
-              Partner with Motobond Industries
+              Motobond Industries HQ &amp; Slitting Center
             </h2>
             <p className="mt-3 text-sm leading-relaxed text-slate-600">
               Need bulk rolls or pre-cut meter lengths for your assembly plant? Send us your
               substrate and width specs.
             </p>
             <div className="mt-8 space-y-4 text-sm text-slate-700">
-              <a href="tel:9361374959" className="flex items-center gap-3 hover:text-blue-700">
-                <Phone className="h-4 w-4 text-blue-600" />
-                9361374959
-              </a>
-              <p className="text-sm text-slate-600">
-                For sales enquiries, call us or use the enquiry form.
+              <p className="flex items-center gap-3">
+                <MapPin className="h-4 w-4 shrink-0 text-blue-600" />
+                <span>Plot 14, Sipcot Industrial Park, Oragadam, Chennai 602105</span>
               </p>
+              <a href="tel:+914448129400" className="flex items-center gap-3 hover:text-blue-700">
+                <Phone className="h-4 w-4 text-blue-600" />
+                +91 44 4812 9400
+              </a>
+              <a
+                href="mailto:sales@motobond-industries.com"
+                className="flex items-center gap-3 hover:text-blue-700"
+              >
+                <Mail className="h-4 w-4 text-blue-600" />
+                sales@motobond-industries.com
+              </a>
             </div>
           </div>
 
