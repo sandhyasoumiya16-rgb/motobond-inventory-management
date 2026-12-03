@@ -91,13 +91,25 @@ exports.getProductRolls = async (req, res, next) => {
 // POST /api/inventory/receipts
 exports.addStockReceipt = async (req, res, next) => {
   try {
-    const { productId, vendorId, rollCount, lengthPerRollM, unitCostPerM, notes } = req.body;
+    const {
+      productId,
+      vendorId,
+      rollCount,
+      lengthPerRollM,
+      unitCostPerM,
+      purchaseAt,
+      notes,
+    } = req.body;
 
     const rollsNum = Number(rollCount);
     const lenNum = Number(lengthPerRollM);
+    const purchaseDate = new Date(purchaseAt);
 
     if (!productId || !vendorId) {
       return res.status(400).json({ success: false, message: 'Product and vendor are required.' });
+    }
+    if (!purchaseAt || Number.isNaN(purchaseDate.getTime())) {
+      return res.status(400).json({ success: false, message: 'A valid purchase date and time are required.' });
     }
     if (!Number.isInteger(rollsNum) || rollsNum < 1 || rollsNum > 500) {
       return res.status(400).json({ success: false, message: 'Roll count must be between 1 and 500.' });
@@ -143,6 +155,7 @@ exports.addStockReceipt = async (req, res, next) => {
       product: product._id,
       roll: r._id,
       vendor: vendor._id,
+      purchaseAt: purchaseDate,
       lengthDeltaM: lenNum,
       remainingAfterM: r.remainingLengthM,
       notes: notes || `Received ${lenNum}m roll from ${vendor.name}`,

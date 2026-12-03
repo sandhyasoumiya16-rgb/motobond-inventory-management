@@ -2,6 +2,11 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { Search, Scissors, PlusCircle, History, Package, AlertTriangle } from 'lucide-react';
 import CutRollModal from '../components/CutRollModal';
 
+function getLocalDateTimeValue(date = new Date()) {
+  const localDate = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
+  return localDate.toISOString().slice(0, 16);
+}
+
 export default function EmployeePortal() {
   const [tab, setTab] = useState('INVENTORY');
   const [products, setProducts] = useState([]);
@@ -24,6 +29,7 @@ export default function EmployeePortal() {
     rollCount: 1,
     lengthPerRollM: 100,
     unitCostPerM: '',
+    purchaseAt: getLocalDateTimeValue(),
     notes: '',
   });
   const [receiptMsg, setReceiptMsg] = useState({ type: '', text: '' });
@@ -149,11 +155,15 @@ export default function EmployeePortal() {
       const res = await fetch('/api/inventory/receipts', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(receiptForm),
+        body: JSON.stringify({
+          ...receiptForm,
+          purchaseAt: new Date(receiptForm.purchaseAt).toISOString(),
+        }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.message || 'Failed to add stock.');
       setReceiptMsg({ type: 'success', text: data.message });
+      setReceiptForm((prev) => ({ ...prev, purchaseAt: getLocalDateTimeValue() }));
       await Promise.all([loadProducts(), loadTransactions()]);
     } catch (err) {
       setReceiptMsg({ type: 'error', text: err.message });
@@ -479,6 +489,21 @@ export default function EmployeePortal() {
             </select>
           </div>
 
+          <div>
+            <label htmlFor="purchase-at" className="mb-1 block text-sm font-medium text-slate-700">
+              Purchase Date &amp; Time
+            </label>
+            <input
+              id="purchase-at"
+              type="datetime-local"
+              required
+              value={receiptForm.purchaseAt}
+              onChange={(e) => setReceiptForm({ ...receiptForm, purchaseAt: e.target.value })}
+              className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
+            />
+            <p className="mt-1 text-xs text-slate-500">Recorded in your local time zone.</p>
+          </div>
+
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
               <label className="mb-1 block text-sm font-medium text-slate-700">
@@ -620,7 +645,9 @@ export default function EmployeePortal() {
                   {visibleTransactions.map((tx) => (
                     <tr key={tx._id} className="hover:bg-slate-50/80">
                       <td className="px-4 py-3 text-xs text-slate-500">
-                        {new Date(tx.createdAt).toLocaleString()}
+                        {new Date(
+                          tx.type === 'RECEIPT' ? tx.purchaseAt || tx.createdAt : tx.createdAt
+                        ).toLocaleString()}
                       </td>
                       <td className="px-4 py-3">
                         <span

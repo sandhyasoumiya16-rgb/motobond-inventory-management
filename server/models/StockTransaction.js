@@ -24,6 +24,7 @@ const stockTransactionSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.ObjectId,
       ref: 'Vendor',
     },
+    purchaseAt: { type: Date },
     lengthDeltaM: {
       type: Number,
       required: true,
